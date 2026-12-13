@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #161311;
+  --color-ink-2: #211c19;
+  --color-ink-3: #2c2622;
+  --color-cream: #f4efe8;
+  --color-cream-dim: #a3968c;
+  --color-accent: #2a9d8f;
+  --color-accent-2: #1f7a70;
+  --color-coral: #e07a5f;
+  --color-sand: #e6d5b8;
+  --color-border: color-mix(in oklab, var(--color-cream) 14%, transparent);
+
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 32px;
+
+  --shadow-panel: 0 18px 40px color-mix(in oklab, #000 38%, transparent);
+}
+
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  html,
+  body,
+  #app {
+    min-height: 100%;
+    background: var(--color-ink);
+    color: var(--color-cream);
+  }
+
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+}
+
+@layer components {
+  .hud-pad {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+  }
+
+  .overlay-card {
+    animation: overlay-in 250ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .gem-pop {
+    animation: gem-pop 280ms cubic-bezier(0.34, 1.36, 0.64, 1);
+  }
+
+  .touch-stick {
+    pointer-events: auto;
+    position: absolute;
+    bottom: max(1.25rem, env(safe-area-inset-bottom));
+    width: 7.25rem;
+  }
+
+  .touch-stick-left {
+    left: max(1rem, env(safe-area-inset-left));
+  }
+
+  .touch-stick-right {
+    right: max(1rem, env(safe-area-inset-right));
+  }
+}
+
+@keyframes overlay-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes gem-pop {
+  from {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
