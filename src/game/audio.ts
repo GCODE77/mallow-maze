@@ -16,9 +16,13 @@ function ensure() {
   return ctx;
 }
 
+let visHooked = false;
+
 export function unlockAudio() {
   const ac = ensure();
   if (ac.state === "suspended") void ac.resume();
+  if (visHooked) return;
+  visHooked = true;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && ctx?.state === "suspended") {
       void ctx.resume();

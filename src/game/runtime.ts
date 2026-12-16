@@ -476,6 +476,7 @@ export function useDash() {
 }
 
 export function nextFloor() {
+  if (sim.phase !== "cleared") return;
   sim.floor += 1;
   bootLevel(undefined, true);
   sim.phase = "playing";

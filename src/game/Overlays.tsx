@@ -7,8 +7,9 @@ import { useGame } from "./store";
 import { isTouchPlay } from "./TouchControls";
 
 function formatTime(t: number) {
-  const m = Math.floor(t / 60);
-  const s = t % 60;
+  const tenths = Math.floor(Math.max(0, t) * 10);
+  const m = Math.floor(tenths / 600);
+  const s = (tenths % 600) / 10;
   return `${m}:${s.toFixed(1).padStart(4, "0")}`;
 }
 

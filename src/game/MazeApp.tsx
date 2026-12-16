@@ -5,7 +5,7 @@ import { CELL } from "./maze";
 import { MazeScene } from "./Scene";
 import { Overlays, tryLock } from "./Overlays";
 import { palette } from "./palette";
-import { bootLevel, installInput, sim, startRun } from "./runtime";
+import { bootLevel, installInput, pauseRun, sim, startRun } from "./runtime";
 import { useGame } from "./store";
 import { TouchControls, isTouchPlay } from "./TouchControls";
 
@@ -22,7 +22,11 @@ export default function MazeApp() {
 
   useEffect(() => {
     const onLock = () => {
+      const wasLocked = sim.locked;
       sim.locked = document.pointerLockElement === canvasEl;
+      // Esc로 포인터 락이 풀리면 keydown이 오지 않는 브라우저가 많아, 락 상실 자체를 일시정지로 본다.
+      // 클리어/붙잡힘 때는 phase가 먼저 바뀌므로 여기서 다시 일시정지되지 않는다.
+      if (wasLocked && !sim.locked && sim.phase === "playing" && !isTouchPlay()) pauseRun();
     };
     document.addEventListener("pointerlockchange", onLock);
     return () => document.removeEventListener("pointerlockchange", onLock);
