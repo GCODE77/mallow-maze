@@ -8,6 +8,7 @@ import { palette } from "./palette";
 import { bootLevel, installInput, pauseRun, sim, startRun } from "./runtime";
 import { useGame } from "./store";
 import { TouchControls, isTouchPlay } from "./TouchControls";
+import { UpdateBanner } from "./UpdateBanner";
 
 if (!sim.level) bootLevel();
 
@@ -67,6 +68,7 @@ export default function MazeApp() {
       <Hud />
       <TouchControls />
       <Overlays canvasEl={canvasEl} />
+      <UpdateBanner />
     </main>
   );
 }
