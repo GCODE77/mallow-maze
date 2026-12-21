@@ -1,5 +1,5 @@
 import { cellCenter, isWall, worldToCell, type Level } from "./maze";
-import { playCatch, playStun } from "./audio";
+import { playCatch, playHurt, playStun } from "./audio";
 import { DIFFICULTY, saveRun } from "./persist";
 import { sim, syncUi } from "./runtime";
 
@@ -141,8 +141,24 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
         h.stun = Math.max(h.stun, 0.45);
         h.path = [];
       } else {
-        catchPlayer();
-        return;
+        sim.hp -= 1;
+        sim.hurtT = 0.45;
+        sim.trauma = Math.min(1, sim.trauma + 0.16);
+        if (sim.hp <= 0) {
+          catchPlayer();
+          return;
+        }
+        sim.invuln = 2.4;
+        const ox = h.x - sim.x;
+        const oz = h.z - sim.z;
+        const ol = Math.hypot(ox, oz) || 1;
+        const pushed = collide(h.x + (ox / ol) * 2.1, h.z + (oz / ol) * 2.1);
+        h.x = pushed.x;
+        h.z = pushed.z;
+        h.stun = Math.max(h.stun, 1.25);
+        h.path = [];
+        playHurt();
+        syncUi();
       }
     }
   }
@@ -176,7 +192,7 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
         h.path = [];
         shot.life = 0;
         sim.score += Math.round(40 * DIFFICULTY[sim.difficulty].score);
-        sim.trauma = Math.min(1, sim.trauma + 0.2);
+        sim.trauma = Math.min(1, sim.trauma + 0.05);
         sim.bursts.push({ x: h.x, z: h.z, age: 0, life: 0.4, color: 0x2a9d8f });
         playStun();
         syncUi();

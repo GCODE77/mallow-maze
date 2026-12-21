@@ -1,8 +1,8 @@
 import { Clock, Lightbulb, Map, MousePointer2, Move, RotateCcw, Star, Trophy, Volume2, VolumeX } from "lucide-react";
 import type { ReactNode } from "react";
 import { playClick, setMuted } from "./audio";
-import { DIFFICULTY, loadBestFloor, loadBestScore, saveMuted, type Difficulty } from "./persist";
-import { backToMenu, nextFloor, restartRun, resumeRun, setDifficulty, sim, startRun } from "./runtime";
+import { DIFFICULTY, SENSITIVITY, loadBestFloor, loadBestScore, saveMuted, type Difficulty, type Sensitivity } from "./persist";
+import { backToMenu, nextFloor, restartRun, resumeRun, setDifficulty, setSensitivity, sim, startRun } from "./runtime";
 import { useGame } from "./store";
 import { isTouchPlay } from "./TouchControls";
 
@@ -42,6 +42,37 @@ function GhostButton({ children, onClick }: { children: ReactNode; onClick: () =
     >
       {children}
     </button>
+  );
+}
+
+function SensitivityPicker() {
+  const sensitivity = useGame((s) => s.sensitivity);
+  return (
+    <div>
+      <p className="text-xs font-medium tracking-wide text-cream-dim uppercase">컨트롤 감도</p>
+      <div className="mt-2 grid grid-cols-3 gap-2" role="radiogroup" aria-label="컨트롤 감도 선택">
+        {(Object.keys(SENSITIVITY) as Sensitivity[]).map((v) => (
+          <button
+            key={v}
+            type="button"
+            role="radio"
+            aria-checked={sensitivity === v}
+            onClick={() => {
+              playClick();
+              setSensitivity(v);
+            }}
+            className={`rounded-xl border px-2 py-2 text-sm font-semibold transition-colors ${
+              sensitivity === v
+                ? "border-accent bg-accent/20 text-cream"
+                : "border-border bg-ink text-cream-dim hover:bg-ink-3"
+            }`}
+          >
+            {SENSITIVITY[v].label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1.5 text-[11px] text-cream-dim">기본은 낮음이라 시선이 천천히 돌아 덜 어지러워요.</p>
+    </div>
   );
 }
 
@@ -100,6 +131,9 @@ export function Overlays({ canvasEl }: { canvasEl: HTMLElement | null }) {
           <p className="mt-2 text-sm leading-relaxed text-cream-dim">
             추격자는 잠깐 멈춥니다. 벽은 그대로 단단해요.
           </p>
+          <div className="mt-5">
+            <SensitivityPicker />
+          </div>
           <div className="mt-6 flex flex-wrap gap-3">
             <PrimaryButton
               onClick={() => {
@@ -155,7 +189,7 @@ export function Overlays({ canvasEl }: { canvasEl: HTMLElement | null }) {
             </span>
           </div>
           <p className="mt-2 text-sm leading-relaxed text-cream-dim">
-            다음 층은 더 크고, 추격자는 더 빨라집니다. 아이템과 힌트 1개를 들고 가요.
+            다음 층은 더 크고, 추격자는 더 빨라집니다. 하트 1개와 힌트 1개를 회복하고 가요.
           </p>
           <dl className="mt-6 grid grid-cols-2 gap-3">
             <div className="rounded-xl border border-border bg-ink p-4">
@@ -201,7 +235,7 @@ export function Overlays({ canvasEl }: { canvasEl: HTMLElement | null }) {
       <div className="absolute inset-0 z-40 flex items-center justify-center bg-ink/74 px-5">
         <div className="overlay-card w-full max-w-md rounded-2xl border border-border bg-ink-2 p-6 shadow-panel sm:p-8">
           <p className="text-xs font-medium tracking-wide text-coral uppercase">붙잡힘</p>
-          <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight text-cream">젤리가 따라잡았어요</h2>
+          <h2 className="mt-1 font-display text-3xl font-semibold tracking-tight text-cream">하트가 다 닳았어요</h2>
           <p className="mt-2 text-sm leading-relaxed text-cream-dim">
             {Math.max(0, floor - 1)}층을 빠져나왔습니다. 민트는 기절, 크림은 무적, 산호는 대시입니다.
           </p>
@@ -254,9 +288,9 @@ export function Overlays({ canvasEl }: { canvasEl: HTMLElement | null }) {
         </p>
 
         <div className="mt-5 rounded-xl border border-border bg-ink p-4">
-          <p className="text-sm font-medium text-cream">목표: 젤리에게 잡히기 전에 민트 포탈로 탈출하기</p>
+          <p className="text-sm font-medium text-cream">목표: 하트가 다 닳기 전에 민트 포탈로 탈출하기</p>
           <p className="mt-1 text-xs leading-relaxed text-cream-dim">
-            보석과 아이템을 모으고, 빠르게 탈출하면 별과 시간 보너스를 받아요. 막히면 힌트로 포탈 길을 잠깐 볼 수 있어요.
+            젤리에게 닿으면 하트 1개가 줄고 잠깐 무적이 돼요. 층을 깨면 하트 1개가 회복돼요. 막히면 힌트로 포탈 길을 잠깐 볼 수 있어요.
           </p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             <span className="inline-flex items-center gap-1.5 rounded-lg bg-ink-3 px-2.5 py-1.5 text-cream">
@@ -295,6 +329,10 @@ export function Overlays({ canvasEl }: { canvasEl: HTMLElement | null }) {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="mt-4">
+          <SensitivityPicker />
         </div>
 
         <ul className="mt-5 space-y-2.5 text-sm text-cream">

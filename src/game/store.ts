@@ -1,7 +1,7 @@
 import { create } from "zustand";
-import { loadDifficulty, loadMuted, type Difficulty } from "./persist";
+import { loadDifficulty, loadMuted, loadSensitivity, type Difficulty, type Sensitivity } from "./persist";
 
-export type { Difficulty };
+export type { Difficulty, Sensitivity };
 
 export type Phase = "menu" | "playing" | "paused" | "cleared" | "caught";
 
@@ -23,6 +23,10 @@ type GameUi = {
   danger: number;
   dangerDir: number;
   invuln: number;
+  hp: number;
+  maxHp: number;
+  hurt: number;
+  sensitivity: Sensitivity;
   difficulty: Difficulty;
   hints: number;
   hintLeft: number;
@@ -51,6 +55,10 @@ export const useGame = create<GameUi>((set) => ({
   danger: 0,
   dangerDir: 0,
   invuln: 0,
+  hp: 4,
+  maxHp: 4,
+  hurt: 0,
+  sensitivity: loadSensitivity(),
   difficulty: loadDifficulty(),
   hints: 3,
   hintLeft: 0,

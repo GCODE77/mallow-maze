@@ -54,7 +54,7 @@ export default function MazeApp() {
     >
       <Canvas
         dpr={touchPlay ? [1, 1.25] : [1, 1.75]}
-        camera={{ fov: 78, near: 0.08, far: 70, position: [start, 1.58, start] }}
+        camera={{ fov: 68, near: 0.08, far: 70, position: [start, 1.58, start] }}
         gl={{ antialias: !touchPlay, powerPreference: "high-performance" }}
         style={{ touchAction: "none", height: "100%", width: "100%" }}
         onCreated={({ gl }) => {

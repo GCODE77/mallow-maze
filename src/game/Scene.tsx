@@ -95,8 +95,8 @@ function Gems({ level }: { level: Level }) {
       const gem = level.collectibles[i];
       if (!gem) return;
       child.visible = !sim.collected.has(gem.id);
-      child.rotation.y += dt * 1.4;
-      child.position.y = 0.72 + Math.sin(sim.time * 2.2 + i) * 0.1;
+      child.rotation.y += dt * 0.55;
+      child.position.y = 0.72 + Math.sin(sim.time * 1.1 + i) * 0.04;
       const kind = gem.kind;
       const orb = child.children[0];
       const ring = child.children[1];
@@ -147,8 +147,8 @@ function ExitPortal({ level }: { level: Level }) {
   const inner = useRef<THREE.Mesh>(null);
   const p = cellCenter(level.exit.c, level.exit.r);
   useFrame((_, dt) => {
-    if (ring.current) ring.current.rotation.z += dt * 0.8;
-    if (inner.current) inner.current.rotation.z -= dt * 1.3;
+    if (ring.current) ring.current.rotation.z += dt * 0.32;
+    if (inner.current) inner.current.rotation.z -= dt * 0.45;
   });
   return (
     <group position={[p.x, 0, p.z]}>
@@ -292,7 +292,7 @@ function Hunters() {
       const g = refs.current[i];
       if (!g) return;
       g.visible = true;
-      const bob = h.stun > 0 ? 0.42 : 0.62 + Math.sin(h.wobble * 7) * 0.06;
+      const bob = h.stun > 0 ? 0.42 : 0.62 + Math.sin(h.wobble * 3.2) * 0.025;
       g.position.set(h.x, bob, h.z);
       g.lookAt(sim.x, bob, sim.z);
       if (h.stun > 0) g.rotation.y += h.wobble;
@@ -392,24 +392,18 @@ function Rig() {
     refreshQa();
 
     camera.rotation.order = "YXZ";
-    camera.rotation.y = sim.yaw;
-    camera.rotation.x = sim.pitch;
+    // 시선을 부드럽게 따라가 갑작스러운 회전으로 어지럽지 않게 합니다.
+    let dyaw = sim.yaw - camera.rotation.y;
+    dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    const ease = 1 - Math.exp(-14 * dt);
+    camera.rotation.y += dyaw * ease;
+    camera.rotation.x += (sim.pitch - camera.rotation.x) * ease;
 
-    let bobY = 0;
-    let bobX = 0;
-    if (!sim.reducedMotion && Math.hypot(sim.vx, sim.vz) > 0.4) {
-      bobY = Math.sin(sim.bob * 2) * 0.045;
-      bobX = Math.cos(sim.bob) * 0.018;
-    }
     const shake = sim.trauma * sim.trauma;
-    const sx = sim.reducedMotion
-      ? 0
-      : (Math.sin(sim.time * 41) * 0.08 + Math.sin(sim.time * 23) * 0.04) * shake;
-    const sy = sim.reducedMotion ? 0 : Math.cos(sim.time * 37) * 0.06 * shake;
-
-    const rightX = Math.cos(sim.yaw);
-    const cam = resolvePos(sim.x + bobX * rightX + sx, sim.z + bobX * -Math.sin(sim.yaw));
-    camera.position.set(cam.x, EYE_HEIGHT + bobY + sy, cam.z);
+    const sx = sim.reducedMotion ? 0 : Math.sin(sim.time * 23) * 0.014 * shake;
+    const sy = sim.reducedMotion ? 0 : Math.cos(sim.time * 19) * 0.01 * shake;
+    const cam = resolvePos(sim.x + sx, sim.z);
+    camera.position.set(cam.x, EYE_HEIGHT + sy, cam.z);
   });
 
   return null;

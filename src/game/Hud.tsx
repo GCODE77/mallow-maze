@@ -1,4 +1,4 @@
-import { ChevronUp, Clock, Lightbulb, Pause, Shield, Volume2, VolumeX, Zap } from "lucide-react";
+import { ChevronUp, Clock, Heart, Lightbulb, Pause, Shield, Volume2, VolumeX, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Minimap } from "./Minimap";
 import { setMuted } from "./audio";
@@ -36,6 +36,9 @@ export function Hud() {
   const hints = useGame((s) => s.hints);
   const hintLeft = useGame((s) => s.hintLeft);
   const muted = useGame((s) => s.muted);
+  const hp = useGame((s) => s.hp);
+  const maxHp = useGame((s) => s.maxHp);
+  const hurt = useGame((s) => s.hurt);
   const collected = useGame((s) => s.collected);
   const total = useGame((s) => s.total);
 
@@ -43,12 +46,10 @@ export function Hud() {
 
   return (
     <div className="hud-pad pointer-events-none absolute inset-0 z-10">
-      {phase === "playing" && danger > 0.04 ? (
+      {phase === "playing" && hurt > 0 ? (
         <div
           className="pointer-events-none absolute inset-0"
-          style={{
-            boxShadow: `inset 0 0 ${Math.round(70 + danger * 90)}px color-mix(in oklab, var(--color-coral) ${Math.round(18 + danger * 42)}%, transparent)`,
-          }}
+          style={{ boxShadow: `inset 0 0 42px color-mix(in oklab, var(--color-coral) ${Math.round(hurt * 55)}%, transparent)` }}
         />
       ) : null}
       {phase === "playing" && invuln > 0.05 ? (
@@ -59,6 +60,18 @@ export function Hud() {
           <Chip>
             <span className="font-mono text-sm tabular-nums text-accent">{floor}층</span>
             <span className="font-mono text-sm tabular-nums text-cream">{score}</span>
+          </Chip>
+          <Chip>
+            <span className="flex items-center gap-1" aria-label={`생명력 하트 ${hp}개, 최대 ${maxHp}개`}>
+              {Array.from({ length: maxHp }, (_, i) => (
+                <Heart
+                  key={i}
+                  className={`size-5 ${i < hp ? "fill-coral text-coral" : "text-cream-dim/35"}`}
+                  strokeWidth={2}
+                />
+              ))}
+            </span>
+            <span className="text-xs text-cream-dim">생명력</span>
           </Chip>
           <Chip>
             <Clock className="size-4 text-accent" strokeWidth={2} />
@@ -125,7 +138,7 @@ export function Hud() {
 
       {phase === "playing" ? (
         <>
-          {danger > 0.04 ? (
+          {danger > 0.5 ? (
             <>
               <div
                 className="pointer-events-none absolute left-1/2 top-1/2 z-10"
@@ -134,23 +147,15 @@ export function Hud() {
               >
                 <div
                   className="-translate-y-16 rounded-full bg-coral p-1 text-ink shadow-panel"
-                  style={{ opacity: 0.55 + danger * 0.45 }}
+                  style={{ opacity: 0.75 }}
                 >
                   <ChevronUp className="size-7" strokeWidth={3.5} />
                 </div>
               </div>
-              <p className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 translate-y-7 rounded-md bg-ink/70 px-2 py-0.5 text-[11px] font-bold tracking-wide text-coral">
-                위험
-              </p>
             </>
           ) : null}
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            <div className="relative size-5">
-              <span className="absolute left-1/2 top-0 h-2 w-px -translate-x-1/2 bg-cream/80" />
-              <span className="absolute bottom-0 left-1/2 h-2 w-px -translate-x-1/2 bg-cream/80" />
-              <span className="absolute left-0 top-1/2 h-px w-2 -translate-y-1/2 bg-cream/80" />
-              <span className="absolute right-0 top-1/2 h-px w-2 -translate-y-1/2 bg-cream/80" />
-            </div>
+            <div className="size-1.5 rounded-full bg-cream/75" />
           </div>
           {!touch ? (
             <p className="pointer-events-none absolute inset-x-0 bottom-5 text-center text-xs text-cream-dim">

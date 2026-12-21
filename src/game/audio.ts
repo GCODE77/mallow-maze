@@ -135,6 +135,11 @@ export function playCatch() {
   beep(80, 0.32, "sine", 0.08, 0.1);
 }
 
+export function playHurt() {
+  beep(220, 0.1, "triangle", 0.055);
+  beep(164, 0.14, "sine", 0.045, 0.05);
+}
+
 export function playStun() {
   beep(320, 0.06, "square", 0.05);
   beep(180, 0.12, "triangle", 0.045, 0.05);

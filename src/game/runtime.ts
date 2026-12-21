@@ -9,7 +9,7 @@ import {
 } from "./maze";
 import { playBlast, playBump, playCollect, playDash, playFoot, playShield, playWin, unlockAudio } from "./audio";
 import { makeHunter, makeShot, stepHunt } from "./chase";
-import { DIFFICULTY, loadBestFloor, loadBestScore, loadDifficulty, saveDifficulty, saveRun, type Difficulty } from "./persist";
+import { DIFFICULTY, SENSITIVITY, loadBestFloor, loadBestScore, loadDifficulty, loadSensitivity, saveDifficulty, saveRun, saveSensitivity, type Difficulty, type Sensitivity } from "./persist";
 import { useGame, type Phase } from "./store";
 
 type ControlsProbe = {
@@ -34,6 +34,9 @@ declare global {
       floor: number;
       score: number;
       hunters: number;
+      hp: number;
+      maxHp: number;
+      hunterPos: Array<{ x: number; z: number }>;
       exit: { x: number; z: number };
       gems: Array<{ x: number; z: number }>;
     };
@@ -80,6 +83,10 @@ export const sim = {
   score: 0,
   charges: { blast: 1, shield: 1, dash: 1 },
   invuln: 0,
+  hp: 4,
+  maxHp: 4,
+  hurtT: 0,
+  sensitivity: loadSensitivity() as Sensitivity,
   dashT: 0,
   danger: 0,
   dangerDir: 0,
@@ -97,8 +104,8 @@ export const sim = {
   shots: [] as import("./chase").Shot[],
 };
 
-const LOOK_SENS = 0.00215;
-const PITCH_LIM = Math.PI / 2 - 0.04;
+const LOOK_SENS = 0.00135;
+const PITCH_LIM = 1.12;
 
 function facingIntoMaze(level: Level) {
   const { c, r } = level.start;
@@ -125,6 +132,11 @@ export function syncUi() {
     danger: sim.danger,
     dangerDir: sim.dangerDir,
     invuln: sim.invuln,
+    hp: sim.hp,
+    maxHp: sim.maxHp,
+    hunterPos: sim.hunters.map((h) => ({ x: h.x, z: h.z })),
+    hurt: sim.hurtT,
+    sensitivity: sim.sensitivity,
     difficulty: sim.difficulty,
     hints: sim.hints,
     hintLeft: sim.hintT,
@@ -207,7 +219,7 @@ function revealAround(c: number, r: number) {
 function bump(strength: number) {
   if (sim.time - sim.lastBump < 0.16) return;
   sim.lastBump = sim.time;
-  sim.trauma = Math.min(1, sim.trauma + 0.34 * Math.min(1, strength / 4.6));
+  sim.trauma = Math.min(1, sim.trauma + 0.1 * Math.min(1, strength / 4.6));
   playBump(strength / 5.2);
 }
 
@@ -222,11 +234,9 @@ function collectNearby() {
     if (dx * dx + dz * dz < 0.78 * 0.78) {
       sim.collected.add(gem.id);
       playCollect();
-      sim.trauma = Math.min(1, sim.trauma + 0.14);
       sim.bursts.push({ x: p.x, z: p.z, age: 0, life: 0.5, color: gem.color });
       if (gem.kind === "gem") sim.score += Math.round(25 * DIFFICULTY[sim.difficulty].score);
       else sim.charges[gem.kind] = Math.min(4, sim.charges[gem.kind] + 1);
-      if (!sim.reducedMotion) sim.hitstop = 0.04;
       syncUi();
     }
   }
@@ -250,6 +260,7 @@ function clearFloor() {
   sim.lastBonus = Math.round(Math.max(0, par * 1.9 - dur) * 10 * DIFFICULTY[sim.difficulty].score);
   sim.score += Math.round(800 * DIFFICULTY[sim.difficulty].score) + sim.lastBonus;
   sim.hints = Math.min(9, sim.hints + 1);
+  sim.hp = Math.min(sim.maxHp, sim.hp + 1);
   sim.locked = false;
   document.exitPointerLock?.();
   playWin();
@@ -283,15 +294,17 @@ function readGamepad(dt: number) {
     const rm = Math.hypot(gx, gy);
     if (rm > dead) {
       const scale = (rm - dead) / (1 - dead) / rm;
-      sim.yaw -= gx * scale * 2.1 * dt;
-      sim.pitch -= gy * scale * 1.6 * dt;
+      const sens = SENSITIVITY[sim.sensitivity].factor;
+      sim.yaw -= gx * scale * 1.25 * sens * dt;
+      sim.pitch -= gy * scale * 0.9 * sens * dt;
     }
   }
   return { mx, my };
 }
 
-export function applyLook(dx: number, dy: number, sens = LOOK_SENS) {
+export function applyLook(dx: number, dy: number) {
   if (sim.phase !== "playing") return;
+  const sens = LOOK_SENS * SENSITIVITY[sim.sensitivity].factor;
   sim.yaw -= dx * sens;
   sim.pitch -= dy * sens;
   if (sim.pitch > PITCH_LIM) sim.pitch = PITCH_LIM;
@@ -317,13 +330,15 @@ export function simulate(dt: number) {
     sim.hintT = Math.max(0, sim.hintT - dt);
     if (sim.hintT === 0) sim.hintPath = [];
   }
+  sim.hurtT = Math.max(0, sim.hurtT - dt);
   sim.pitch = Math.min(PITCH_LIM, Math.max(-PITCH_LIM, sim.pitch + sim.lookDY));
   sim.yaw -= sim.lookDX;
   sim.lookDX = 0;
   sim.lookDY = 0;
   if (sim.touchLX || sim.touchLY) {
-    sim.yaw -= sim.touchLX * 2.55 * dt;
-    sim.pitch -= sim.touchLY * 1.85 * dt;
+    const sens = SENSITIVITY[sim.sensitivity].factor;
+    sim.yaw -= sim.touchLX * 1.35 * sens * dt;
+    sim.pitch -= sim.touchLY * 0.95 * sens * dt;
     if (sim.pitch > PITCH_LIM) sim.pitch = PITCH_LIM;
     if (sim.pitch < -PITCH_LIM) sim.pitch = -PITCH_LIM;
   }
@@ -356,8 +371,8 @@ export function simulate(dt: number) {
   r += sim.touchMX + pad.mx;
 
   const sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
-  let maxSpeed = sprint ? 7.2 : 5.05;
-  if (sim.dashT > 0) maxSpeed = 12.4;
+  let maxSpeed = sprint ? 6.1 : 4.35;
+  if (sim.dashT > 0) maxSpeed = 9.6;
 
   const fx = -Math.sin(sim.yaw);
   const fz = -Math.cos(sim.yaw);
@@ -378,7 +393,7 @@ export function simulate(dt: number) {
 
   const targetX = wx * maxSpeed;
   const targetZ = wz * maxSpeed;
-  const rate = wl > 0.05 ? 16 : 14;
+  const rate = wl > 0.05 ? 9.5 : 11;
   const alpha = 1 - Math.exp(-rate * dt);
   sim.vx += (targetX - sim.vx) * alpha;
   sim.vz += (targetZ - sim.vz) * alpha;
@@ -431,6 +446,8 @@ export function bootLevel(seed?: number, keep = false) {
     const cfg = DIFFICULTY[sim.difficulty];
     sim.charges = { blast: cfg.charges, shield: cfg.charges, dash: cfg.charges };
     sim.hints = cfg.hints;
+    sim.maxHp = cfg.hearts;
+    sim.hp = cfg.hearts;
     sim.lastStars = 0;
     sim.lastBonus = 0;
     sim.lastFloorTime = 0;
@@ -471,6 +488,7 @@ export function bootLevel(seed?: number, keep = false) {
   sim.danger = 0;
   sim.cd = 0;
   sim.invuln = 0.85;
+  sim.hurtT = 0;
   sim.hunters = (level.hunters.length ? level.hunters : [{ c: level.exit.c, r: level.exit.r }]).map((h) =>
     makeHunter(h.c, h.r),
   );
@@ -514,6 +532,12 @@ export function setDifficulty(d: Difficulty) {
   sim.difficulty = d;
   saveDifficulty(d);
   if (sim.phase === "menu") bootLevel();
+  syncUi();
+}
+
+export function setSensitivity(v: Sensitivity) {
+  sim.sensitivity = v;
+  saveSensitivity(v);
   syncUi();
 }
 
@@ -698,6 +722,9 @@ export function refreshQa() {
     floor: sim.floor,
     score: sim.score,
     hunters: sim.hunters.length,
+    hp: sim.hp,
+    maxHp: sim.maxHp,
+    hunterPos: sim.hunters.map((h) => ({ x: h.x, z: h.z })),
     exit,
     gems,
   };
