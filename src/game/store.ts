@@ -1,4 +1,7 @@
 import { create } from "zustand";
+import { loadDifficulty, loadMuted, type Difficulty } from "./persist";
+
+export type { Difficulty };
 
 export type Phase = "menu" | "playing" | "paused" | "cleared" | "caught";
 
@@ -18,7 +21,14 @@ type GameUi = {
   shield: number;
   dash: number;
   danger: number;
+  dangerDir: number;
   invuln: number;
+  difficulty: Difficulty;
+  hints: number;
+  hintLeft: number;
+  lastStars: number;
+  lastBonus: number;
+  lastFloorTime: number;
   setMuted: (v: boolean) => void;
   setTouchPlay: (v: boolean) => void;
 };
@@ -31,7 +41,7 @@ export const useGame = create<GameUi>((set) => ({
   bestScore: null,
   bestFloor: 0,
   seed: 0,
-  muted: false,
+  muted: loadMuted(),
   touchPlay: false,
   floor: 1,
   score: 0,
@@ -39,7 +49,14 @@ export const useGame = create<GameUi>((set) => ({
   shield: 1,
   dash: 1,
   danger: 0,
+  dangerDir: 0,
   invuln: 0,
+  difficulty: loadDifficulty(),
+  hints: 3,
+  hintLeft: 0,
+  lastStars: 0,
+  lastBonus: 0,
+  lastFloorTime: 0,
   setMuted: (v) => set({ muted: v }),
   setTouchPlay: (v) => set({ touchPlay: v }),
 }));

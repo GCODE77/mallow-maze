@@ -143,14 +143,14 @@ export function TouchControls() {
           sim.touchLY = y;
         }}
       />
-      <div className="pointer-events-auto absolute bottom-[9.5rem] left-1/2 flex -translate-x-1/2 gap-2">
-        <button type="button" className="h-12 min-w-16 rounded-xl bg-accent px-3 text-sm font-medium text-ink" onClick={() => useBlast()}>
+      <div className="pointer-events-auto absolute bottom-[11rem] left-1/2 flex -translate-x-1/2 gap-1.5">
+        <button type="button" className="h-11 min-w-14 rounded-xl bg-accent px-2 text-[13px] font-semibold text-ink shadow-panel active:scale-95" onClick={() => useBlast()}>
           공격 {blast}
         </button>
-        <button type="button" className="h-12 min-w-16 rounded-xl bg-cream px-3 text-sm font-medium text-ink" onClick={() => useShield()}>
+        <button type="button" className="h-11 min-w-14 rounded-xl bg-cream px-2 text-[13px] font-semibold text-ink shadow-panel active:scale-95" onClick={() => useShield()}>
           무적 {shield}
         </button>
-        <button type="button" className="h-12 min-w-16 rounded-xl bg-coral px-3 text-sm font-medium text-ink" onClick={() => useDash()}>
+        <button type="button" className="h-11 min-w-14 rounded-xl bg-coral px-2 text-[13px] font-semibold text-ink shadow-panel active:scale-95" onClick={() => useDash()}>
           대시 {dash}
         </button>
       </div>

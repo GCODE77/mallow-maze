@@ -9,7 +9,7 @@ import {
 } from "./maze";
 import { playBlast, playBump, playCollect, playDash, playFoot, playShield, playWin, unlockAudio } from "./audio";
 import { makeHunter, makeShot, stepHunt } from "./chase";
-import { loadBestFloor, loadBestScore, saveRun } from "./persist";
+import { DIFFICULTY, loadBestFloor, loadBestScore, loadDifficulty, saveDifficulty, saveRun, type Difficulty } from "./persist";
 import { useGame, type Phase } from "./store";
 
 type ControlsProbe = {
@@ -82,6 +82,15 @@ export const sim = {
   invuln: 0,
   dashT: 0,
   danger: 0,
+  dangerDir: 0,
+  difficulty: loadDifficulty() as Difficulty,
+  hints: 3,
+  hintT: 0,
+  hintPath: [] as Array<{ c: number; r: number }>,
+  floorStart: 0,
+  lastStars: 0,
+  lastBonus: 0,
+  lastFloorTime: 0,
   cd: 0,
   heldPrev: new Set<string>(),
   hunters: [] as import("./chase").Hunter[],
@@ -114,7 +123,14 @@ export function syncUi() {
     shield: sim.charges.shield,
     dash: sim.charges.dash,
     danger: sim.danger,
+    dangerDir: sim.dangerDir,
     invuln: sim.invuln,
+    difficulty: sim.difficulty,
+    hints: sim.hints,
+    hintLeft: sim.hintT,
+    lastStars: sim.lastStars,
+    lastBonus: sim.lastBonus,
+    lastFloorTime: sim.lastFloorTime,
   });
 }
 
@@ -208,7 +224,7 @@ function collectNearby() {
       playCollect();
       sim.trauma = Math.min(1, sim.trauma + 0.14);
       sim.bursts.push({ x: p.x, z: p.z, age: 0, life: 0.5, color: gem.color });
-      if (gem.kind === "gem") sim.score += 25;
+      if (gem.kind === "gem") sim.score += Math.round(25 * DIFFICULTY[sim.difficulty].score);
       else sim.charges[gem.kind] = Math.min(4, sim.charges[gem.kind] + 1);
       if (!sim.reducedMotion) sim.hitstop = 0.04;
       syncUi();
@@ -227,7 +243,13 @@ function checkExit() {
 
 function clearFloor() {
   sim.phase = "cleared";
-  sim.score += 800;
+  const dur = Math.max(0, sim.time - sim.floorStart);
+  const par = 40 + sim.floor * 12;
+  sim.lastFloorTime = dur;
+  sim.lastStars = dur <= par ? 3 : dur <= par * 1.7 ? 2 : 1;
+  sim.lastBonus = Math.round(Math.max(0, par * 1.9 - dur) * 10 * DIFFICULTY[sim.difficulty].score);
+  sim.score += Math.round(800 * DIFFICULTY[sim.difficulty].score) + sim.lastBonus;
+  sim.hints = Math.min(9, sim.hints + 1);
   sim.locked = false;
   document.exitPointerLock?.();
   playWin();
@@ -291,6 +313,10 @@ export function simulate(dt: number) {
   }
 
   sim.time += dt;
+  if (sim.hintT > 0) {
+    sim.hintT = Math.max(0, sim.hintT - dt);
+    if (sim.hintT === 0) sim.hintPath = [];
+  }
   sim.pitch = Math.min(PITCH_LIM, Math.max(-PITCH_LIM, sim.pitch + sim.lookDY));
   sim.yaw -= sim.lookDX;
   sim.lookDX = 0;
@@ -313,6 +339,7 @@ export function simulate(dt: number) {
   if (pressed("KeyF") || pressed("Digit1")) useBlast();
   if (pressed("KeyQ") || pressed("Digit2")) useShield();
   if (pressed("KeyE") || pressed("Digit3") || pressed("Space")) useDash();
+  if (pressed("KeyH")) useHint();
   sim.heldPrev = new Set(keys);
   sim.cd = Math.max(0, sim.cd - dt);
   sim.invuln = Math.max(0, sim.invuln - dt);
@@ -401,8 +428,16 @@ export function bootLevel(seed?: number, keep = false) {
     sim.floor = 1;
     sim.score = 0;
     sim.time = 0;
-    sim.charges = { blast: 1, shield: 1, dash: 1 };
+    const cfg = DIFFICULTY[sim.difficulty];
+    sim.charges = { blast: cfg.charges, shield: cfg.charges, dash: cfg.charges };
+    sim.hints = cfg.hints;
+    sim.lastStars = 0;
+    sim.lastBonus = 0;
+    sim.lastFloorTime = 0;
   }
+  sim.floorStart = sim.time;
+  sim.hintT = 0;
+  sim.hintPath = [];
   const s = seed ?? (Math.floor(Math.random() * 0xffffff) ^ Date.now());
   const level = generateLevel(s, sim.floor);
   const start = cellCenter(level.start.c, level.start.r);
@@ -475,6 +510,56 @@ export function useDash() {
   return true;
 }
 
+export function setDifficulty(d: Difficulty) {
+  sim.difficulty = d;
+  saveDifficulty(d);
+  if (sim.phase === "menu") bootLevel();
+  syncUi();
+}
+
+function exitPath(): Array<{ c: number; r: number }> {
+  const level = sim.level;
+  if (!level) return [];
+  const start = worldToCell(sim.x, sim.z);
+  const goal = level.exit;
+  const prev = new Int32Array(level.w * level.h).fill(-2);
+  const q = [start.r * level.w + start.c];
+  prev[q[0] as number] = -1;
+  for (let qi = 0; qi < q.length; qi++) {
+    const i = q[qi] as number;
+    const c = i % level.w;
+    const r = (i / level.w) | 0;
+    if (c === goal.c && r === goal.r) break;
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (isWall(level, nc, nr)) continue;
+      const ni = nr * level.w + nc;
+      if (prev[ni] !== -2) continue;
+      prev[ni] = i;
+      q.push(ni);
+    }
+  }
+  const path: Array<{ c: number; r: number }> = [];
+  let i = goal.r * level.w + goal.c;
+  if (prev[i] === -2) return path;
+  while (i !== -1) {
+    path.push({ c: i % level.w, r: (i / level.w) | 0 });
+    i = prev[i] as number;
+  }
+  return path.reverse();
+}
+
+export function useHint() {
+  if (sim.phase !== "playing" || sim.hints <= 0 || sim.hintT > 0) return false;
+  sim.hints -= 1;
+  sim.hintT = 6;
+  sim.hintPath = exitPath();
+  playCollect();
+  syncUi();
+  return true;
+}
+
 export function nextFloor() {
   if (sim.phase !== "cleared") return;
   sim.floor += 1;
@@ -527,7 +612,7 @@ export function installInput() {
     sim.keys.add(e.code);
     if (e.code === "Escape" && sim.phase === "playing") pauseRun();
     if (
-      ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyF", "KeyQ", "KeyE"].includes(
+      ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "KeyF", "KeyQ", "KeyE", "KeyH"].includes(
         e.code,
       )
     ) {

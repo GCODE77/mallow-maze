@@ -68,7 +68,22 @@ export function Minimap() {
         ctx.fill();
       }
 
-      if (sim.visited.has(cellId(level.exit.c, level.exit.r, level.w))) {
+      if (sim.hintT > 0 && sim.hintPath.length) {
+        ctx.strokeStyle = css.accent;
+        ctx.lineWidth = Math.max(2, cell * 0.34);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        sim.hintPath.forEach((p, i) => {
+          const x = ox + (p.c + 0.5) * cell;
+          const y = oy + (p.r + 0.5) * cell;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      }
+
+      if (sim.hintT > 0 || sim.visited.has(cellId(level.exit.c, level.exit.r, level.w))) {
         ctx.strokeStyle = css.accent;
         ctx.lineWidth = 1.6;
         ctx.beginPath();

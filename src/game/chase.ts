@@ -1,6 +1,6 @@
 import { cellCenter, isWall, worldToCell, type Level } from "./maze";
 import { playCatch, playStun } from "./audio";
-import { saveRun } from "./persist";
+import { DIFFICULTY, saveRun } from "./persist";
 import { sim, syncUi } from "./runtime";
 
 export type Hunter = {
@@ -83,9 +83,11 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
     sim.dashT > 0 ||
     Math.hypot(sim.vx, sim.vz) > 6.4 ||
     (sim.forcedKeys ?? [...sim.keys]).some((k) => k === "ShiftLeft" || k === "ShiftRight");
-  const base = Math.min(6.6, 3.7 + (sim.floor - 1) * 0.34);
+  const base = Math.min(6.6, 3.7 + (sim.floor - 1) * 0.34) * DIFFICULTY[sim.difficulty].hunter;
   const speed = noisy ? base * 1.32 : base * 0.84;
   let nearest = 99;
+  let nearDx = 0;
+  let nearDz = 0;
 
   for (const h of sim.hunters) {
     h.stun = Math.max(0, h.stun - dt);
@@ -123,7 +125,11 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
     h.x = next.x;
     h.z = next.z;
     const dist = Math.hypot(sim.x - h.x, sim.z - h.z);
-    if (dist < nearest) nearest = dist;
+    if (dist < nearest) {
+      nearest = dist;
+      nearDx = h.x - sim.x;
+      nearDz = h.z - sim.z;
+    }
     if (dist < 0.92) {
       if (sim.invuln > 0 || sim.dashT > 0) {
         const ox = h.x - sim.x;
@@ -142,6 +148,13 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
   }
 
   sim.danger = nearest < 7 ? Math.max(0, 1 - nearest / 7) : 0;
+  if (nearest < 99) {
+    const fx = -Math.sin(sim.yaw);
+    const fz = -Math.cos(sim.yaw);
+    const rx = Math.cos(sim.yaw);
+    const rz = -Math.sin(sim.yaw);
+    sim.dangerDir = Math.atan2(nearDx * rx + nearDz * rz, nearDx * fx + nearDz * fz);
+  }
 
   for (const shot of sim.shots) {
     shot.life -= dt;
@@ -162,7 +175,7 @@ export function stepHunt(dt: number, collide: (x: number, z: number) => { x: num
         h.stun = 1.75;
         h.path = [];
         shot.life = 0;
-        sim.score += 40;
+        sim.score += Math.round(40 * DIFFICULTY[sim.difficulty].score);
         sim.trauma = Math.min(1, sim.trauma + 0.2);
         sim.bursts.push({ x: h.x, z: h.z, age: 0, life: 0.4, color: 0x2a9d8f });
         playStun();
